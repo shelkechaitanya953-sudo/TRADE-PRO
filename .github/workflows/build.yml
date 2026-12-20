@@ -28,19 +28,42 @@ jobs:
 
       - name: Extract Android Project
         run: |
+          mkdir -p app_project
           unzip -o *.zip -d app_project
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        working-directory: ./app_project
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          echo "Checking project structure..."
+          GRADLE_FILE=$(find app_project -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
+          
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: No Android Gradle project found inside ZIP!"
+            ls -laR app_project
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLE_FILE")
+          if [[ "$PROJECT_DIR" == */app ]]; then
+            PROJECT_DIR=$(dirname "$PROJECT_DIR")
+          fi
+
+          echo "Building project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+
+          if [ -f "gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle wrapper
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TRADE-PRO-APK
-          path: app_project/**/build/outputs/apk/debug/*.apk
+          path: "**/build/outputs/apk/debug/*.apk"
